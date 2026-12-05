@@ -152,6 +152,24 @@ verify_provenance() {
     "$1"
 }
 
+# show_tree <image>: cosign tree, always ending with a newline.
+show_tree() {
+  local out
+  printf '%s$ cosign tree %s%s\n' "$_c_dim" "$1" "$_c_reset" >&2
+  out=$(cosign tree "$1" 2>&1) || true
+  printf '%s\n' "$out"
+}
+
+# attested_ref <image@digest>: the source ref recorded in the provenance,
+# read after the attestation's signature has been verified.
+attested_ref() {
+  set_identity_args
+  cosign verify-attestation "${IDENTITY_ARGS[@]}" --type slsaprovenance1 "$1" 2>/dev/null |
+    jq -r '.payload | @base64d | fromjson |
+      .predicate.buildDefinition.externalParameters.workflow.ref // "none"' |
+    head -n 1
+}
+
 # ---------------------------------------------------------------- promotion
 
 # promote_digest <repo> <digest> <tag>
@@ -194,7 +212,13 @@ promote_digest() {
   fi
 
   if ! verify_provenance "$src" >/dev/null 2>"$errlog"; then
-    promo_log REJECTED "$ref" "$digest" "provenance: $(last_error "$errlog")"
+    if grep -q 'validation error' "$errlog"; then
+      # Signed by the right identity, but the content fails the policy.
+      promo_log REJECTED "$ref" "$digest" \
+        "provenance policy: attested ref $(attested_ref "$src"), only refs/heads/main may be promoted"
+    else
+      promo_log REJECTED "$ref" "$digest" "provenance: $(last_error "$errlog")"
+    fi
     return 1
   fi
 

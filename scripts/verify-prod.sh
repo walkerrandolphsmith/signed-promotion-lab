@@ -16,7 +16,7 @@ image="$PROD_REGISTRY/$1@$2"
 set_identity_args
 
 say "Referrers stored next to the image in prod"
-run cosign tree "$image"
+show_tree "$image"
 
 say "Signature verifies against prod"
 run cosign verify "${IDENTITY_ARGS[@]}" "$image" | jq -c '.[].critical.image'

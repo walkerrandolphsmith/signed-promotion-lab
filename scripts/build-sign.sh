@@ -32,8 +32,10 @@ if [[ -n $(git -C "$ROOT" status --porcelain) ]]; then
 fi
 
 digest=$(resolve_digest "$dev_tag")
+reused=0
 if [[ -n $digest && $FORCE != 1 ]]; then
   say "Build once: $dev_tag already exists at $digest (FORCE=1 rebuilds)"
+  reused=1
 else
   say "Building $dev_tag from commit $short"
   run docker buildx build \
@@ -51,6 +53,11 @@ else
 fi
 image="$DEV_REGISTRY/$APP_REPO@$digest"
 note "digest: $digest"
+
+if [[ $SIGN == 1 && $reused == 1 ]] && verify_signature "$image" >/dev/null 2>&1; then
+  note "already signed and attested; not signing again"
+  SIGN=0
+fi
 
 if [[ $SIGN == 1 ]]; then
   [[ -f $COSIGN_KEY ]] || die "no signing key at $COSIGN_KEY (run: make keys)"
@@ -82,8 +89,8 @@ if [[ $SIGN == 1 ]]; then
     --predicate "$predicate" \
     "$image"
 
-  run cosign tree "$image"
-else
+  show_tree "$image"
+elif [[ $reused == 0 ]]; then
   note "SIGN=0: pushed without a signature or attestation"
 fi
 
