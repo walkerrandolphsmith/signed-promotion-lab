@@ -1,0 +1,27 @@
+# Two independent OCI registries. Both are zot, which implements the
+# OCI 1.1 referrers API, so signatures and attestations can be stored as
+# referrers of the image they describe.
+name: signed-promotion
+
+services:
+  dev-registry:
+    image: ghcr.io/project-zot/zot:v2.1.8
+    container_name: dev-registry
+    ports:
+      - "127.0.0.1:5001:5000"
+    volumes:
+      - ./zot/config.json:/etc/zot/config.json:ro
+      - dev-data:/var/lib/registry
+
+  prod-registry:
+    image: ghcr.io/project-zot/zot:v2.1.8
+    container_name: prod-registry
+    ports:
+      - "127.0.0.1:5002:5000"
+    volumes:
+      - ./zot/config.json:/etc/zot/config.json:ro
+      - prod-data:/var/lib/registry
+
+volumes:
+  dev-data:
+  prod-data:
