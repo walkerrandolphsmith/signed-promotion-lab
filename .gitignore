@@ -1,0 +1,10 @@
+# Local signing material. Never commit a private key.
+/keys/
+
+# Per-run state written by the demo scripts.
+/.demo/
+
+# Editor and OS noise.
+.DS_Store
+.idea/
+.vscode/
