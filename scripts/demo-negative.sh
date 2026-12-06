@@ -27,9 +27,9 @@ check() {
   local what=$1
   shift
   if "$@"; then
-    printf '    %sPASS%s %s\n' "$_c_green$_c_bold" "$_c_reset" "$what"
+    printf '    %sPASS%s %s\n' "$_c_green" "$_c_reset" "$what"
   else
-    printf '    %sFAIL%s %s\n' "$_c_red$_c_bold" "$_c_reset" "$what"
+    printf '    %sFAIL%s %s\n' "$_c_red" "$_c_reset" "$what"
     failures=$((failures + 1))
   fi
 }

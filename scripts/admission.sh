@@ -41,9 +41,9 @@ expect_allowed() {
   local what=$1
   shift
   if "$@"; then
-    printf '    %sALLOWED%s %s\n' "$_c_green$_c_bold" "$_c_reset" "$what"
+    printf '    %sALLOWED%s %s\n' "$_c_green" "$_c_reset" "$what"
   else
-    printf '    %sFAILED%s %s (denied or did not become ready)\n' "$_c_red$_c_bold" "$_c_reset" "$what"
+    printf '    %sFAILED%s %s (denied or did not become ready)\n' "$_c_red" "$_c_reset" "$what"
     failures=$((failures + 1))
   fi
 }
@@ -51,10 +51,10 @@ expect_denied() {
   local what=$1 image=$2 out
   if out=$(kubectl -n hello run "probe-$RANDOM" --image="$image" --restart=Never \
     --dry-run=server -o name 2>&1); then
-    printf '    %sUNEXPECTED ALLOW%s %s\n' "$_c_red$_c_bold" "$_c_reset" "$what"
+    printf '    %sUNEXPECTED ALLOW%s %s\n' "$_c_red" "$_c_reset" "$what"
     failures=$((failures + 1))
   else
-    printf '    %sDENIED%s  %s\n' "$_c_green$_c_bold" "$_c_reset" "$what"
+    printf '    %sDENIED%s  %s\n' "$_c_green" "$_c_reset" "$what"
     printf '%s\n' "$out" | sed -e 's/^Error from server: //' -e 's/; verification details: /\n             /' |
       fold -s -w 110 | sed 's/^/             /'
   fi

@@ -27,7 +27,7 @@ created=$(TZ=UTC git -C "$ROOT" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --
 dev_tag="$DEV_REGISTRY/$APP_REPO:$TAG"
 
 [[ $TAG =~ $TAG_RE ]] || die "invalid tag: $TAG"
-if [[ -n $(git -C "$ROOT" status --porcelain) ]]; then
+if [[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/images') ]]; then
   note "warning: the working tree has uncommitted changes; provenance names $short"
 fi
 

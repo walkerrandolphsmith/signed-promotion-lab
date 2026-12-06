@@ -45,15 +45,17 @@ TAG_RE='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
 
 # FORCE_COLOR=1 keeps colors when output is captured (make screenshots).
 if [[ -z "${NO_COLOR:-}" && ( -t 1 || -n "${FORCE_COLOR:-}" ) ]]; then
-  _c_bold=$'\033[1m' _c_dim=$'\033[2m' _c_red=$'\033[31m' _c_green=$'\033[32m'
-  _c_yellow=$'\033[33m' _c_blue=$'\033[34m' _c_reset=$'\033[0m'
+  # Colors are bold variants in a single escape sequence: some ANSI
+  # renderers (freeze among them) drop a color followed by a separate bold.
+  _c_bold=$'\033[1m' _c_dim=$'\033[2m' _c_red=$'\033[1;31m' _c_green=$'\033[1;32m'
+  _c_yellow=$'\033[1;33m' _c_blue=$'\033[1;34m' _c_reset=$'\033[0m'
 else
   _c_bold='' _c_dim='' _c_red='' _c_green='' _c_yellow='' _c_blue='' _c_reset=''
 fi
 
-say() { printf '%s==>%s %s\n' "$_c_blue$_c_bold" "$_c_reset" "$*"; }
+say() { printf '%s==>%s %s\n' "$_c_blue" "$_c_reset" "$*"; }
 note() { printf '%s    %s%s\n' "$_c_dim" "$*" "$_c_reset"; }
-die() { printf '%serror:%s %s\n' "$_c_red$_c_bold" "$_c_reset" "$*" >&2; exit 1; }
+die() { printf '%serror:%s %s\n' "$_c_red" "$_c_reset" "$*" >&2; exit 1; }
 
 # Show a command (on stderr, so stdout stays pipeable), then run it.
 run() {
@@ -74,7 +76,7 @@ promo_log() {
     *) color='' ;;
   esac
   printf '%s %s%-8s%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "$color$_c_bold" "$verdict" "$_c_reset" "$ref" "$digest" "$reason"
+    "$color" "$verdict" "$_c_reset" "$ref" "$digest" "$reason"
 }
 
 require() {

@@ -27,8 +27,8 @@ FREEZE_ARGS=(
   --language ansi
   --theme dracula
   --window
-  --width 1400
-  --wrap 150
+  --width 1600
+  --wrap 175
   --font.size 14
   --font.ligatures=false
   --line-height 1.3
@@ -40,13 +40,15 @@ FREEZE_ARGS=(
 user_name=$(id -un)
 
 # sanitize: make captures safe to publish and independent of where the
-# repository is checked out.
+# repository is checked out. cosign tree's emoji are dropped because the
+# rendering font has no emoji glyphs.
 sanitize() {
   sed -e "s|$ROOT/||g" \
     -e "s|$ROOT|.|g" \
     -e "s|$HOME|~|g" \
     -e "s|$user_name|user|g" \
-    -e 's/\r//g'
+    -e 's/\r//g' \
+    -e 's/📦 //g; s/🔗 //g; s/🍒 //g'
 }
 
 leak_check() {
@@ -59,7 +61,7 @@ leak_check() {
 
 # prompt <text>: print a neutral shell prompt line inside a capture.
 prompt() {
-  printf '%s$%s %s%s%s\n' "$_c_green$_c_bold" "$_c_reset" "$_c_bold" "$*" "$_c_reset"
+  printf '%s$%s %s%s%s\n' "$_c_green" "$_c_reset" "$_c_bold" "$*" "$_c_reset"
 }
 
 # capture <name> <shown command> <command...>
@@ -79,6 +81,7 @@ capture() {
   sanitize <"$RAW/$name.ansi" >"$RAW/$name.clean"
   leak_check "$RAW/$name.clean"
   freeze "${FREEZE_ARGS[@]}" --output "$OUT/$name.png" <"$RAW/$name.clean" >/dev/null
+  chmod 644 "$OUT/$name.png"
   note "docs/images/$name.png"
 }
 
@@ -128,12 +131,15 @@ browser_shot() {
     return 0
   fi
   say "Capturing hello-browser (isolated headless Chrome)"
-  local session=signed-promotion-screenshots
-  CHROME_DEVTOOLS_AXI_SESSION=$session chrome-devtools-axi resize 900 520 >/dev/null
-  CHROME_DEVTOOLS_AXI_SESSION=$session chrome-devtools-axi open http://localhost:18080/ >/dev/null
-  CHROME_DEVTOOLS_AXI_SESSION=$session chrome-devtools-axi wait "hello, world" >/dev/null
-  CHROME_DEVTOOLS_AXI_SESSION=$session chrome-devtools-axi screenshot "$OUT/hello-browser.png" >/dev/null
-  CHROME_DEVTOOLS_AXI_SESSION=$session chrome-devtools-axi stop >/dev/null 2>&1 || true
+  # A named session gets its own isolated browser, separate from any
+  # Chrome the user has open. A page must be open before it can be resized.
+  local axi=(env CHROME_DEVTOOLS_AXI_SESSION=signed-promotion-screenshots chrome-devtools-axi)
+  "${axi[@]}" newpage http://localhost:18080/ >/dev/null
+  "${axi[@]}" resize 900 520 >/dev/null
+  "${axi[@]}" wait "hello, world" >/dev/null
+  "${axi[@]}" screenshot "$OUT/hello-browser.png" >/dev/null
+  "${axi[@]}" stop >/dev/null 2>&1 || true
+  chmod 644 "$OUT/hello-browser.png"
   note "docs/images/hello-browser.png"
 }
 
