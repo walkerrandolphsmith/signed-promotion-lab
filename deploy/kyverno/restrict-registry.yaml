@@ -1,0 +1,28 @@
+# Production pulls only from its own registry, and only by digest.
+# Applies to the "hello" namespace, where the demo workload runs.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: prod-registry-only
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: hello
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image)
+        + object.spec.?initContainers.orValue([]).map(c, c.image)
+        + object.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+  validations:
+    - expression: variables.images.all(i, i.startsWith('localhost:5002/'))
+      message: images must come from the prod registry (localhost:5002)
+    - expression: variables.images.all(i, i.matches('@sha256:[0-9a-f]{64}$'))
+      message: images must be pinned by digest

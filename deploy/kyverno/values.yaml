@@ -1,0 +1,36 @@
+# Minimal Kyverno for a single-node demo cluster.
+#
+# Naming: workloads reference the prod registry as localhost:5002, the same
+# name the host uses. The kind node's containerd maps that name to the
+# prod-registry container (see scripts/cluster.sh). Kyverno resolves image
+# references itself, so its pod gets a tiny sidecar that forwards
+# localhost:5002 to the same container. One name everywhere keeps the
+# trace step honest: the digest a pod runs is the digest you query on the
+# host.
+#
+# A loopback name also means plain HTTP is accepted by the registry client
+# without TLS; Kyverno 1.20's referrer fetch does not honour the
+# allowInsecure setting below for non-loopback HTTP registries.
+features:
+  registryClient:
+    allowInsecure: true
+admissionController:
+  replicas: 1
+  extraContainers:
+    - name: prod-registry-forwarder
+      image: alpine/socat:1.8.0.3
+      args:
+        - TCP-LISTEN:5002,fork,reuseaddr
+        - TCP:prod-registry:5000
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+reportsController:
+  enabled: false

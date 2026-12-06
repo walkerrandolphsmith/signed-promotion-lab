@@ -1,0 +1,12 @@
+# A single-node cluster that plays "production". Its container runtime is
+# told how to reach the prod registry (plain HTTP inside the kind network);
+# the Kyverno policy is what restricts workloads to that registry.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: signed-promotion
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
