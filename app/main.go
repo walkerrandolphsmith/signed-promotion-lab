@@ -5,9 +5,11 @@ package main
 
 import (
 	"encoding/json"
+	"html/template"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -23,15 +25,46 @@ type info struct {
 	Revision string `json:"revision"`
 }
 
+// page is what a browser sees; API clients get JSON.
+var page = template.Must(template.New("page").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hello</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh;
+         display: grid; place-items: center; background: #f6f7f9; color: #1d2330; }
+  main { background: #fff; border: 1px solid #dde1e8; border-radius: 12px;
+         padding: 2rem 2.5rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  h1 { margin: 0 0 1rem; font-size: 1.75rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1.25rem; margin: 0; }
+  dt { color: #5b6476; }
+  dd { margin: 0; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{.Message}}</h1>
+  <dl>
+    <dt>version</dt><dd>{{.Version}}</dd>
+    <dt>revision</dt><dd>{{.Revision}}</dd>
+  </dl>
+</main>
+</body>
+</html>
+`))
+
 func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		body := info{Message: "hello, world", Version: version, Revision: revision}
+		if strings.Contains(r.Header.Get("Accept"), "text/html") {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_ = page.Execute(w, body)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(info{
-			Message:  "hello, world",
-			Version:  version,
-			Revision: revision,
-		})
+		_ = json.NewEncoder(w).Encode(body)
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
