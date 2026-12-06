@@ -69,7 +69,10 @@ case_1() {
   show_tree "$DEV_REGISTRY/$APP_REPO@$d"
   check "fast lane rejects the unsigned digest" \
     rejected "$ROOT/scripts/promote.sh" "$APP_REPO" "$d" unsigned-demo
-  check "nothing reached prod" rejected manifest_exists "$PROD_REGISTRY/$APP_REPO@$d"
+  # Checks the tag, not the digest: make admission later pushes this digest
+  # to prod on purpose (as hello:bypass) to show admission catching it.
+  check "the fast lane put nothing in prod" \
+    rejected manifest_exists "$PROD_REGISTRY/$APP_REPO:unsigned-demo"
 }
 
 # ------------------------------------------------------------------ 2
