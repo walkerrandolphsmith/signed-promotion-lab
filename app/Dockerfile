@@ -23,5 +23,6 @@ LABEL org.opencontainers.image.title="hello" \
       org.opencontainers.image.source="${SOURCE}"
 COPY --from=build /out/hello /hello
 EXPOSE 8080
-USER nonroot:nonroot
+# Numeric so Kubernetes can enforce runAsNonRoot (65532 is distroless "nonroot").
+USER 65532:65532
 ENTRYPOINT ["/hello"]
