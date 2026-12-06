@@ -4,7 +4,7 @@
 # attestation, using the local key pair and no transparency log.
 #
 # Environment:
-#   VERSION     app version (default 0.1.0)
+#   VERSION     app version (default: contents of app/VERSION)
 #   TAG         dev tag (default <VERSION>-<short commit>)
 #   SOURCE_REF  ref recorded in the provenance (default refs/heads/main: this
 #               script plays the role of the main-branch release workflow;
@@ -14,7 +14,7 @@
 source "$(dirname "$0")/lib.sh"
 require docker crane cosign jq git
 
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-$(cat "$ROOT/app/VERSION")}"
 SOURCE_REF="${SOURCE_REF:-refs/heads/main}"
 SOURCE_REPO_URI="${SOURCE_REPO_URI:-https://github.com/example-org/signed-promotion-poc}"
 SIGN="${SIGN:-1}"
