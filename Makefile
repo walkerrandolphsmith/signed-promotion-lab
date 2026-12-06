@@ -61,6 +61,10 @@ trace: ## From the running pod to its digest, provenance and commit
 webhook: ## Run the fast-lane webhook on 127.0.0.1:8090 (needs PROMOTE_WEBHOOK_TOKEN)
 	@cd tools/promote-webhook && go run . -script ../../$(S)/promote.sh
 
+.PHONY: screenshots
+screenshots: ## Reset the environment and regenerate docs/images/ from a fresh run
+	@$(S)/screenshots.sh
+
 .PHONY: test
 test: ## Go tests, vet and shellcheck
 	cd app && go vet ./... && go test ./...
