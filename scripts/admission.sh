@@ -29,6 +29,16 @@ render_policy() {
 
 [[ -f $COSIGN_PUB ]] || die "no public key at $COSIGN_PUB (run: make keys)"
 
+# Kyverno's pods can report Ready a little before its webhook accepts
+# connections; wait until a server-side dry run of a policy goes through.
+say "Waiting for the Kyverno webhook"
+for _ in $(seq 1 60); do
+  kubectl apply --dry-run=server -f "$ROOT/deploy/kyverno/restrict-registry.yaml" >/dev/null 2>&1 && break
+  sleep 2
+done
+kubectl apply --dry-run=server -f "$ROOT/deploy/kyverno/restrict-registry.yaml" >/dev/null ||
+  die "the Kyverno webhook is not answering"
+
 say "Applying admission policies"
 kubectl create namespace hello --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 run kubectl apply -f "$ROOT/deploy/kyverno/restrict-registry.yaml"
