@@ -53,7 +53,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Shellcheck
-        run: shellcheck -x -P scripts scripts/*.sh
+        run: |
+          # Preinstalled on GitHub-hosted runners; act's runner image lacks it.
+          if ! command -v shellcheck >/dev/null; then
+            $(command -v sudo) apt-get update -qq
+            $(command -v sudo) apt-get install -y -qq shellcheck >/dev/null
+          fi
+          shellcheck -x -P scripts scripts/*.sh
 
   release:
     needs: [test, lint]

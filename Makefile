@@ -67,10 +67,12 @@ test: ## Go tests, vet and shellcheck
 	cd tools/promote-webhook && go vet ./... && go test ./...
 	shellcheck -x -P $(S) $(S)/*.sh
 
+ACT := act push -W .github/workflows/release.yml -P ubuntu-latest=catthehacker/ubuntu:act-latest
+
 .PHONY: ci-act
 ci-act: ## Run the workflow's test and lint jobs locally with act
-	act push -W .github/workflows/release.yml -j test
-	act push -W .github/workflows/release.yml -j lint
+	$(ACT) -j test
+	$(ACT) -j lint
 
 .PHONY: down
 down: ## Delete the cluster, the registries and their data
