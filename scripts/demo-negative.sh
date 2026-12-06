@@ -38,12 +38,21 @@ quietly() { "$@" >/dev/null 2>&1; }
 
 # build_variant <version> <tag> [extra env...]: build a distinct image (the
 # version is compiled in, so the bytes and digest differ from the good one).
+# The build's own output is kept out of the way; one summary line remains.
 build_variant() {
-  local version=$1 tag=$2
+  local version=$1 tag=$2 digest
   shift 2
   env STATE_DIR="$NEG_STATE" VERSION="$version" TAG="$tag" "$@" \
-    "$ROOT/scripts/build-sign.sh" >/dev/null
-  sed -n 's/^DIGEST=//p' "$NEG_STATE/last-build.env"
+    "$ROOT/scripts/build-sign.sh" >"$ERRLOG" 2>&1 || {
+    cat "$ERRLOG" >&2
+    die "building $tag failed"
+  }
+  digest=$(sed -n 's/^DIGEST=//p' "$NEG_STATE/last-build.env")
+  local how="signed and attested"
+  case " $* " in *" SIGN=0 "*) how="unsigned" ;; esac
+  case " $* " in *" SOURCE_REF="*) how="$how, provenance ref ${*##*SOURCE_REF=}" ;; esac
+  note "built dev $APP_REPO:$tag -> $digest ($how)" >&2
+  printf '%s\n' "$digest"
 }
 
 banner() {

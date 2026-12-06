@@ -17,7 +17,10 @@ OUT="$ROOT/docs/images"
 RAW=$(mktemp -d "${TMPDIR:-/tmp}/screenshots.XXXXXX")
 PF_PID=""
 cleanup() {
-  [[ -z $PF_PID ]] || kill "$PF_PID" 2>/dev/null || true
+  if [[ -n $PF_PID ]]; then
+    kill "$PF_PID" 2>/dev/null || true
+    wait "$PF_PID" 2>/dev/null || true
+  fi
   rm -rf "$RAW" "$ERRLOG"
 }
 trap cleanup EXIT
