@@ -1,0 +1,182 @@
+# Release pipeline for the hello app, written for real GitHub Actions.
+#
+# On every push to main it builds the image once, pushes it to the "dev"
+# registry (GitHub Container Registry here), then signs and attests the
+# pushed DIGEST with keyless Sigstore signing:
+#
+#   - id-token: write lets the job request a GitHub OIDC token.
+#   - cosign trades that token at Fulcio for a short-lived certificate whose
+#     subject is this workflow file at this ref, e.g.
+#     https://github.com/<owner>/<repo>/.github/workflows/release.yml@refs/heads/main
+#   - the signature and attestation are recorded in Rekor, the public
+#     transparency log. Rekor entries are public and permanent.
+#
+# Nothing in this file runs locally: scripts/build-sign.sh is the local
+# equivalent (local key pair, no transparency log). `make ci-act` runs the
+# test and lint jobs below under act; the release job needs GitHub's OIDC
+# issuer and cannot run there.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache: false
+      - name: Vet and test
+        working-directory: app
+        run: |
+          go vet ./...
+          go test ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shellcheck
+        run: shellcheck -x -P scripts scripts/*.sh
+
+  release:
+    needs: [test, lint]
+    # Only main is ever signed. A pull request or another branch never gets a
+    # certificate naming refs/heads/main, which is exactly what the promoter
+    # and the admission policy require.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # keyless signing: request the OIDC token for Fulcio
+    env:
+      REGISTRY: ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image name and tag
+        id: meta
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
+        run: |
+          version=$(cat app/VERSION 2>/dev/null || echo 0.1.0)
+          echo "image=${REGISTRY}/${OWNER,,}/hello" >>"$GITHUB_OUTPUT"
+          echo "tag=${version}-${SHA:0:7}" >>"$GITHUB_OUTPUT"
+          echo "version=${version}" >>"$GITHUB_OUTPUT"
+          echo "created=$(git log -1 --format=%cI)" >>"$GITHUB_OUTPUT"
+
+      - name: Build and push (once)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          push: true
+          # The provenance below is produced and signed explicitly with cosign,
+          # so buildx's own attestation manifests are turned off.
+          provenance: false
+          sbom: false
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+
+      # From here on, everything addresses IMAGE@DIGEST, never the tag.
+      - name: Sign the digest (keyless)
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Generate SLSA provenance predicate
+        env:
+          SOURCE_REPO_URI: ${{ github.server_url }}/${{ github.repository }}
+          SOURCE_REF: ${{ github.ref }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          WORKFLOW_PATH: .github/workflows/release.yml
+          BUILDER_ID: https://github.com/actions/runner/github-hosted
+          BUILD_TYPE: https://actions.github.io/buildtypes/workflow/v1
+          INVOCATION_ID: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: scripts/provenance.sh >"${RUNNER_TEMP}/provenance.json"
+
+      - name: Attest provenance (keyless)
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign attest --yes \
+            --type slsaprovenance1 \
+            --predicate "${RUNNER_TEMP}/provenance.json" \
+            "${IMAGE}@${DIGEST}"
+
+      # The same anchored check the promoter runs: the certificate must name
+      # this workflow on main, issued by GitHub's OIDC provider.
+      - name: Verify as the promoter will
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          identity="^https://github\.com/${REPOSITORY//./\\.}/\.github/workflows/release\.yml@refs/heads/main$"
+          issuer="https://token.actions.githubusercontent.com"
+          cosign verify \
+            --certificate-identity-regexp "$identity" \
+            --certificate-oidc-issuer "$issuer" \
+            "${IMAGE}@${DIGEST}" >/dev/null
+          cosign verify-attestation \
+            --certificate-identity-regexp "$identity" \
+            --certificate-oidc-issuer "$issuer" \
+            --type slsaprovenance1 \
+            --policy policy/provenance.rego \
+            "${IMAGE}@${DIGEST}" >/dev/null
+
+      # Fast lane: hand the digest to the promoter right away. Optional; when
+      # PROMOTE_WEBHOOK_URL is unset the periodic fallback promoter picks the
+      # image up on its next pass.
+      - name: Request promotion (fast lane)
+        if: vars.PROMOTE_WEBHOOK_URL != ''
+        env:
+          URL: ${{ vars.PROMOTE_WEBHOOK_URL }}
+          TOKEN: ${{ secrets.PROMOTE_WEBHOOK_TOKEN }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          jq -n --arg digest "$DIGEST" --arg tag "$TAG" \
+            '{repository: "hello", digest: $digest, tag: $tag}' |
+            curl --fail-with-body -sS -X POST "$URL" \
+              -H "Authorization: Bearer ${TOKEN}" \
+              -H 'Content-Type: application/json' \
+              --data-binary @-
