@@ -125,6 +125,21 @@ port_forward() {
   die "port-forward to the hello app did not come up"
 }
 
+# axi <args>: one chrome-devtools-axi step in the capture's own session,
+# retried because the browser bridge can need a moment on a cold start.
+axi() {
+  local out attempt
+  for attempt in 1 2 3; do
+    if out=$(CHROME_DEVTOOLS_AXI_SESSION=signed-promotion-screenshots \
+      chrome-devtools-axi "$@" 2>&1); then
+      return 0
+    fi
+    sleep $((attempt * 2))
+  done
+  printf '%s\n' "$out" >&2
+  return 1
+}
+
 browser_shot() {
   if ! command -v chrome-devtools-axi >/dev/null 2>&1; then
     note "chrome-devtools-axi not installed; skipping the browser screenshot"
@@ -133,12 +148,11 @@ browser_shot() {
   say "Capturing hello-browser (isolated headless Chrome)"
   # A named session gets its own isolated browser, separate from any
   # Chrome the user has open. A page must be open before it can be resized.
-  local axi=(env CHROME_DEVTOOLS_AXI_SESSION=signed-promotion-screenshots chrome-devtools-axi)
-  "${axi[@]}" newpage http://localhost:18080/ >/dev/null
-  "${axi[@]}" resize 900 520 >/dev/null
-  "${axi[@]}" wait "hello, world" >/dev/null
-  "${axi[@]}" screenshot "$OUT/hello-browser.png" >/dev/null
-  "${axi[@]}" stop >/dev/null 2>&1 || true
+  axi newpage http://localhost:18080/
+  axi resize 900 520
+  axi wait "hello, world"
+  axi screenshot "$OUT/hello-browser.png"
+  axi stop || true
   chmod 644 "$OUT/hello-browser.png"
   note "docs/images/hello-browser.png"
 }
