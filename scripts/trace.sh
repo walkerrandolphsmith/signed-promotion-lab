@@ -55,5 +55,5 @@ note "The label alone is unsigned metadata; the attestation is what makes it tru
 
 if git -C "$ROOT" cat-file -e "$commit^{commit}" 2>/dev/null; then
   say "5. The commit"
-  git -C "$ROOT" --no-pager log -1 --format='    %H%n    %an, %ad%n    %s' --date=short "$commit"
+  git -C "$ROOT" --no-pager log -1 --format='    %H  %ad%n    %s' --date=short "$commit"
 fi
