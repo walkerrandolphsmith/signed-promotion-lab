@@ -43,7 +43,8 @@ TAG_RE='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
 
 # ---------------------------------------------------------------- output
 
-if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+# FORCE_COLOR=1 keeps colors when output is captured (make screenshots).
+if [[ -z "${NO_COLOR:-}" && ( -t 1 || -n "${FORCE_COLOR:-}" ) ]]; then
   _c_bold=$'\033[1m' _c_dim=$'\033[2m' _c_red=$'\033[31m' _c_green=$'\033[32m'
   _c_yellow=$'\033[33m' _c_blue=$'\033[34m' _c_reset=$'\033[0m'
 else
