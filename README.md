@@ -107,6 +107,8 @@ These versions were used to build and test this repository:
 | zot | v2.1.8 | the two OCI registries (referrers API support) |
 | Go | 1.27.4 | the app and the webhook |
 | shellcheck | 0.12.0 | linting the scripts |
+| freeze | v0.2.2 (`brew install charmbracelet/tap/freeze`) | rendering screenshots (`make screenshots` only) |
+| chrome-devtools-axi | optional | the browser screenshot (skipped if absent) |
 
 ## Quick start
 
@@ -118,6 +120,14 @@ make down   # delete the cluster, both registries and their data
 `make help` lists the targets. Each one runs a single step, in this order:
 `up`, `keys`, `build-sign`, `promote`, `promoter`, `verify-prod`,
 `demo-negative`, `cluster`, `admission`, `trace`.
+
+The screenshots in this README come from `make screenshots`. It resets the
+environment, runs every step from scratch, and renders each step's terminal
+output to `docs/images/` with [freeze](https://github.com/charmbracelet/freeze).
+The browser view is taken with chrome-devtools-axi in an isolated headless
+browser. Before rendering, each capture is scrubbed of
+the checkout path, home directory and user name, and checked for key
+material. A capture that fails the check is not written.
 
 ## Walkthrough
 
@@ -170,6 +180,9 @@ What to look for:
 - **Build once:** running it again for the same commit reuses the existing
   digest instead of rebuilding (`FORCE=1` overrides this).
 
+![make build-sign output](docs/images/01-build-sign.png)
+*One build, pushed to dev, then signed and attested by digest; cosign tree lists the signature and provenance referrers.*
+
 The image also carries OCI labels, including
 `org.opencontainers.image.revision`:
 
@@ -217,6 +230,9 @@ make promote DIGEST=sha256:... TAG=0.1.0-abc1234
 2026-12-06T01:52:04Z COPIED   hello:0.2.0-abc1234 sha256:58a2… signature and provenance verified; referrers copied
 ```
 
+![make promote output](docs/images/02-fast-lane.png)
+*The fast lane promotes a single digest after verifying its signature and provenance.*
+
 **HTTP front door.** The release workflow's last step POSTs the digest to a
 webhook when `PROMOTE_WEBHOOK_URL` is set. Locally:
 
@@ -256,6 +272,12 @@ REJECTED hello:unsigned-demo sha256:… signature: no signatures found
 Pass complete: copied=0 skipped=3 rejected=2
 ```
 
+`make screenshots` adds a release (0.2.0) whose fast-lane call never
+happened, so a single pass shows all three outcomes:
+
+![fallback promoter log](docs/images/09-fallback-promoter.png)
+*One pass of the fallback promoter: COPIED for the missed release, SKIPPED for what prod already has, REJECTED for the unsigned and feature-branch images.*
+
 ### 6. Verify in prod — `make verify-prod`
 
 ```sh
@@ -264,6 +286,12 @@ cosign verify --key keys/cosign.pub --insecure-ignore-tlog=true localhost:5002/h
 cosign verify-attestation --key keys/cosign.pub --insecure-ignore-tlog=true \
   --type slsaprovenance1 --policy policy/provenance.rego localhost:5002/hello@sha256:...
 ```
+
+![cosign tree on prod](docs/images/04-prod-tree.png)
+*After promotion, cosign tree on prod shows the same signature and provenance referrers.*
+
+![cosign verify and verify-attestation against prod](docs/images/03-verify.png)
+*cosign verify and cosign verify-attestation both pass against prod; the verified provenance names refs/heads/main and the commit.*
 
 The same two referrers appear in prod, and verification passes without ever
 consulting dev.
@@ -287,6 +315,18 @@ Each case checks its own outcome. The script fails if any check doesn't hold.
 With keyless signing, case 2 fails even earlier: the certificate names
 `…/release.yml@refs/heads/feature/demo`, and the anchored identity regexp
 rejects it.
+
+![negative case 1: unsigned image](docs/images/05-negative-unsigned.png)
+*Case 1: an unsigned image has no referrers, and the fast lane rejects it.*
+
+![negative case 2: feature branch](docs/images/06-negative-feature-branch.png)
+*Case 2: the signature verifies, but the provenance names a feature branch, so the provenance policy rejects it.*
+
+![negative case 3: plain skopeo copy](docs/images/07-negative-plain-copy.png)
+*Case 3: skopeo copies the same digest to prod, and cosign tree shows the signatures were left behind.*
+
+![negative case 4: moved tag vs digest pin](docs/images/08-negative-moved-tag.png)
+*Case 4: the dev tag is moved to unsigned bytes; the fast lane promotes the pinned digest, so prod gets the signed image.*
 
 ### 8. Admission control — `make cluster` then `make admission`
 
@@ -312,11 +352,22 @@ ALLOWED signed, promoted image from prod
 DENIED  unsigned image pushed directly to prod          (no signatures found)
 DENIED  same bytes copied without signatures            (the skopeo copy from case 3)
 DENIED  signed image, but from the dev registry         (images must come from the prod registry)
-DENIED  prod image referenced by tag instead of digest  (does not have a digest)
+DENIED  prod image referenced by tag instead of digest  (images must be pinned by digest)
 ```
 
 The direct push in the second line simulates someone with prod access
 bypassing the promoter. Admission is the backstop for that.
+
+![Kyverno admission results](docs/images/10-admission.png)
+*Kyverno admits the signed, promoted digest and denies the unsigned, signature-less, dev-registry and tag-only references.*
+
+The admitted pod serves the app, pulled from the prod registry:
+
+![hello app running in the kind cluster](docs/images/11-hello-in-cluster.png)
+*The hello deployment runs the prod digest and answers through a port-forward with its version and revision.*
+
+![hello app in a browser](docs/images/hello-browser.png)
+*The same app viewed in a browser.*
 
 **One registry name everywhere.** Workloads reference the prod registry as
 `localhost:5002`, the same name the host uses. Kyverno resolves image
@@ -344,6 +395,9 @@ is what the runtime actually pulled, not what the spec asked for. It checks
 that the attestation's subject is that digest. Then it compares the image's
 `revision` label with the signed commit: the label is unsigned metadata, and
 the attestation is what makes it trustworthy.
+
+![make trace output](docs/images/12-trace.png)
+*From the running pod's imageID, through the verified provenance, to the source commit, cross-checked against the image label.*
 
 ## The provenance policy
 
@@ -446,6 +500,7 @@ deploy/cosign/              signing config with no transparency log (local signi
 deploy/kind/cluster.yaml    production kind cluster
 deploy/kyverno/             Helm values and admission policies
 deploy/k8s/hello.yaml       the workload (image digest filled in at apply time)
+docs/images/                screenshots, regenerated by make screenshots
 policy/provenance.rego      the provenance policy used by the promoters
 scripts/                    one script per step; lib.sh holds the shared promotion decision
 tools/promote-webhook/      fast-lane HTTP front door (Go, stdlib only)
