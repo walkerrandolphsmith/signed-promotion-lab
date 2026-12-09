@@ -64,7 +64,7 @@ flowchart LR
   end
 
   subgraph DEV["dev registry · localhost:5001"]
-    DI[(hello@sha256:…<br/>+ signature<br/>+ attestation)]
+    DI[("hello@sha256:…<br/>+ signature<br/>+ attestation")]
   end
 
   subgraph PROMO["Promotion"]
@@ -74,7 +74,7 @@ flowchart LR
   end
 
   subgraph PROD["prod registry · localhost:5002"]
-    PI[(hello@sha256:…<br/>+ signature<br/>+ attestation)]
+    PI[("hello@sha256:…<br/>+ signature<br/>+ attestation")]
   end
 
   subgraph K8S["kind cluster (production)"]
