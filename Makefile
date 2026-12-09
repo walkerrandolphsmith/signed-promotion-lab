@@ -1,5 +1,5 @@
-# Signed image promotion, locally. `make demo` runs the whole story;
-# the other targets run one step each. See README.md.
+# Signed image promotion lab. `make demo` runs the whole lab end to end.
+# The other targets run one step each. See README.md.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -10,7 +10,7 @@ help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: demo
-demo: ## Run the full happy path and negative cases end to end
+demo: ## Run the whole lab end to end: happy path, negative cases, admission, trace
 	@$(S)/demo.sh
 
 .PHONY: up

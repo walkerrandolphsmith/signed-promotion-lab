@@ -28,7 +28,7 @@ PROVENANCE_POLICY="${PROVENANCE_POLICY:-$ROOT/policy/provenance.rego}"
 #                     the release workflow on main (needs a real GitHub run,
 #                     Fulcio certificates and Rekor entries)
 VERIFY_MODE="${VERIFY_MODE:-key}"
-KEYLESS_IDENTITY_REGEXP="${KEYLESS_IDENTITY_REGEXP:-^https://github\.com/example-org/signed-promotion-poc/\.github/workflows/release\.yml@refs/heads/main$}"
+KEYLESS_IDENTITY_REGEXP="${KEYLESS_IDENTITY_REGEXP:-^https://github\.com/example-org/signed-promotion-lab/\.github/workflows/release\.yml@refs/heads/main$}"
 KEYLESS_OIDC_ISSUER="${KEYLESS_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
 
 STATE_DIR="${STATE_DIR:-$ROOT/.demo}"

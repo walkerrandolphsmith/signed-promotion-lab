@@ -14,9 +14,9 @@ FROM gcr.io/distroless/static-debian13:nonroot
 ARG VERSION=dev
 ARG REVISION=unknown
 ARG CREATED=1970-01-01T00:00:00Z
-ARG SOURCE=https://github.com/example-org/signed-promotion-poc
+ARG SOURCE=https://github.com/example-org/signed-promotion-lab
 LABEL org.opencontainers.image.title="hello" \
-      org.opencontainers.image.description="Hello-world payload for the signed promotion proof of concept" \
+      org.opencontainers.image.description="Hello-world payload for the signed image promotion lab" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}" \

@@ -6,7 +6,7 @@
 # build type, so one verification policy (policy/provenance.rego) covers both.
 #
 # Inputs (environment):
-#   SOURCE_REPO_URI  e.g. https://github.com/example-org/signed-promotion-poc
+#   SOURCE_REPO_URI  e.g. https://github.com/example-org/signed-promotion-lab
 #   SOURCE_REF       e.g. refs/heads/main
 #   SOURCE_COMMIT    full 40-character commit SHA
 #   WORKFLOW_PATH    e.g. .github/workflows/release.yml

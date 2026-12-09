@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The whole story, end to end, from empty registries to a traced pod.
+# The whole lab, end to end, from empty registries to a traced pod.
 source "$(dirname "$0")/lib.sh"
 
 step() {
@@ -40,4 +40,4 @@ step "Production cluster with admission control"
 step "Trace the running pod back to its commit"
 "$ROOT/scripts/trace.sh"
 
-say "Demo complete. make down tears it all down."
+say "Lab run complete. make down tears it all down."

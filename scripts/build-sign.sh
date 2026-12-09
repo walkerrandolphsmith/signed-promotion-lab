@@ -16,7 +16,7 @@ require docker crane cosign jq git
 
 VERSION="${VERSION:-$(cat "$ROOT/app/VERSION")}"
 SOURCE_REF="${SOURCE_REF:-refs/heads/main}"
-SOURCE_REPO_URI="${SOURCE_REPO_URI:-https://github.com/example-org/signed-promotion-poc}"
+SOURCE_REPO_URI="${SOURCE_REPO_URI:-https://github.com/example-org/signed-promotion-lab}"
 SIGN="${SIGN:-1}"
 FORCE="${FORCE:-0}"
 
