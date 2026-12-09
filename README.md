@@ -90,7 +90,7 @@ flowchart LR
   V -- "COPIED (oras copy -r)" --> PI
   V -- REJECTED --> X[stays in dev]
   PI --> KY --> POD
-  POD -. trace.sh .-> PI
+  POD -. "trace.sh" .-> PI
 ```
 
 ### Two promotion lanes, one decision
