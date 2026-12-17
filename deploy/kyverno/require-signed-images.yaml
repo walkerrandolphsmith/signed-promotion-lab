@@ -18,7 +18,9 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        # kubectl debug adds its container through this subresource, and
+        # "pods" alone does not match it.
+        resources: ["pods", "pods/ephemeralcontainers"]
   matchImageReferences:
     - glob: "localhost:5002/*"
   validationConfigurations:
@@ -52,17 +54,19 @@ spec:
     - name: slsa
       intoto:
         type: https://slsa.dev/provenance/v1
+  # Every list, not only the main containers: with required: true, Kyverno
+  # denies a matching image that no expression verified, signed or not.
   validations:
     - expression: >-
-        images.containers.map(image,
+        (images.containers + images.initContainers + images.ephemeralContainers).map(image,
           verifyImageSignatures(image, [attestors.release])).all(n, n > 0)
       message: image is not signed by the release identity
     - expression: >-
-        images.containers.map(image,
+        (images.containers + images.initContainers + images.ephemeralContainers).map(image,
           verifyAttestationSignatures(image, attestations.slsa, [attestors.release])).all(n, n > 0)
       message: image has no SLSA provenance signed by the release identity
     - expression: >-
-        images.containers.map(image,
+        (images.containers + images.initContainers + images.ephemeralContainers).map(image,
           extractPayload(image, attestations.slsa).predicate.buildDefinition.externalParameters.workflow.ref
             == 'refs/heads/main').all(ok, ok)
       message: image provenance does not name refs/heads/main

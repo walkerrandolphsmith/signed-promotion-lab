@@ -48,10 +48,12 @@ attestations as OCI 1.1 referrers next to the image. The promoter copies them
 along with it (`oras copy -r`). A plain registry copy leaves them behind,
 which is easy to spot and fails verification.
 
-**Enforcement at admission.** Promotion is not the only gate. A Kyverno
-policy checks the same facts again when a pod is created: signed, with
+**Enforcement at admission.** Promotion is not the only gate. Kyverno
+policies check the same facts again when a pod is created: signed, with
 main-branch provenance, from the prod registry, pinned by digest. This also
-stops someone who pushes straight into prod and skips the promoter.
+stops someone who pushes straight into prod and skips the promoter. The
+policies cover every container in the pod, including init containers and the
+debug containers that `kubectl debug` adds to a running pod.
 
 ### Architecture
 
@@ -220,6 +222,10 @@ Kyverno admits the signed, promoted digest. It denies an unsigned image pushed
 straight into prod, the signature-less skopeo copy, the signed image pulled
 from dev, and a prod image referenced by tag instead of digest.
 
+Init and debug containers get the same checks. A signed image from another
+release is admitted as either one. The unsigned image is denied as either one,
+and a debug container from dev is denied too.
+
 ### 11. The admitted workload runs from prod
 
 ![hello app running in the kind cluster](docs/images/11-hello-in-cluster.png)
@@ -384,7 +390,8 @@ rejects it.
 `make cluster` creates a kind cluster, maps `localhost:5002` in the node's
 containerd to the prod registry container, and installs Kyverno. Dev is
 deliberately **not** wired in. `make admission` applies two policies to the
-`hello` namespace and shows one allowed pod and four denied ones
+`hello` namespace, then shows what they allow and deny for a pod's main, init
+and debug containers
 ([evidence 10](#10-admission-allows-only-the-signed-prod-digest)):
 
 - `deploy/kyverno/restrict-registry.yaml` (`ValidatingPolicy`): every image
@@ -394,6 +401,20 @@ deliberately **not** wired in. `make admission` applies two policies to the
   attestation, signed by the same key, that names `refs/heads/main`. The
   script fills in the public key at apply time. The keyless attestor for
   GitHub is included, commented out.
+
+Two details keep a container from slipping past the policies, or from being
+denied by mistake:
+
+- `kubectl debug` adds its container through the `pods/ephemeralcontainers`
+  subresource. A rule that lists only `pods` never sees that request, so both
+  policies list the subresource too.
+- With `required: true`, Kyverno denies a matching image that no expression
+  verified, even a signed one. So the signature policy verifies the main, init
+  and ephemeral containers, not only the main ones.
+
+The signed init and debug container cases use a second promoted release, and
+are skipped without one. `make demo` promotes two. After a run of the single
+steps, `make build-sign promote VERSION=0.2.0` adds the second.
 
 Workloads reference the prod registry as `localhost:5002`, the same name the
 host uses, so the digest a pod runs is the digest you query on the host.

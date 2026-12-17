@@ -14,7 +14,9 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        # kubectl debug adds its container through this subresource, and
+        # "pods" alone does not match it.
+        resources: ["pods", "pods/ephemeralcontainers"]
   variables:
     - name: images
       expression: >-
